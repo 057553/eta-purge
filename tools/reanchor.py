@@ -83,7 +83,8 @@ def validate(target_id, desc, method_desc, method_name):
     if target_id == "retry.complete":
         return len(params) == 7 and params[0] == "I" and ret != "V"
     if target_id == "compaction.compact":
-        if ret == "V" or len(params) < 2 or len(params) > 3:
+        # 与模块 TargetResolver.resolveCompactor 的校验保持一致：返回 void，参数 (Lxx; I)
+        if ret != "V" or len(params) < 2 or len(params) > 3:
             return False
         return params[-1] == "I"
     if target_id == "permission.permissions":
