@@ -131,6 +131,7 @@ jobs:
         if: steps.detect.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ steps.ver.outputs.name }}
         run: |
           APK="dist/etapurge-${VERSION}.apk"
@@ -144,6 +145,7 @@ jobs:
           - 签名与上游一致，可直接覆盖安装
           EOF
           gh release create "v${VERSION}" "$APK" "dist/SHA256SUMS-${VERSION}.txt" \
+            --repo "$GITHUB_REPOSITORY" \
             --title "Eta Purge ${VERSION} (fork)" --notes-file notes.md
 
       - name: No changes
