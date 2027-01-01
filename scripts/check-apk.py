@@ -86,7 +86,7 @@ def main():
 
     if "META-INF/xposed/module.prop" in names:
         prop = z.read("META-INF/xposed/module.prop").decode()
-        for line in ["minApiVersion=100", "targetApiVersion=100"]:
+        for line in ["minApiVersion=101", "targetApiVersion=102"]:
             if line not in prop:
                 errors.append(f"module.prop 缺少 {line}")
         # staticScope=true + scope.list：LSPosed 锁定作用域，只能且默认勾选这些项。

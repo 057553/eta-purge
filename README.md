@@ -1,5 +1,16 @@
 # Eta Purge
 
+> **本仓库是 fork（`057553/eta-purge`）**
+>
+> 只改了一处硬门槛 + 版本号：
+>
+> - `META-INF/xposed/module.prop`：`minApiVersion=101`、`targetApiVersion=102`（上游 1.8.2 写的是 100）。
+>   新版 LSPosed（framework v2.2.3，`libxposed` 只实现了 API 101 / 102）遇到 `targetApiVersion=100`
+>   会直接 `refuse to enable unsupported module io.github.etapurge (targetVersion=100)`，
+>   模块在 LSPosed 里根本启用不了。改回 102 后走的就是上游 1.8.1 那条 HookBuilder 路径。
+> - 版本号 1.8.3 / versionCode 38；`DEFAULT_UPDATE_REPO` 指向本 fork，避免自更新又拉回 API 100 的包。
+> - 其余代码、资源、提示词与规则与上游 1.8.2 完全一致（签名沿用上游仓库里的 keystore，可覆盖安装）。
+>
 > **来源说明**
 >
 > - **目标应用**：[Eta](https://github.com/Mangi-11/Eta)（`io.github.mangi.eta`），作者 **Mangi-11 / 蛮吉**，
@@ -15,8 +26,8 @@
 给 Eta 注入破甲提示词与 56 项文本清洗规则，并提供拒绝重试、压缩兜底、内置状态页与自更新。
 
 - 模块包名：`io.github.etapurge`
-- 目标：Eta 4.0.2 / Eta Flat 4.7.2（Android 13+，libxposed API 100–102）
-- 当前版本：`1.8.2`
+- 目标：Eta 4.0.2 / Eta Flat 4.7.2（Android 13+，libxposed API 101–102）
+- 当前版本：`1.8.3`（fork）
 - 作者：`dfkcj`
 
 ## ⭐ 1.8.2 更新（Android 13 / API 100 兼容）
