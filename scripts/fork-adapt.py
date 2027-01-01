@@ -92,11 +92,13 @@ def main():
     if not up_name:
         sys.exit("上游 module.prop 没有 version 字段")
 
-    # 版本号：上游补丁位 +1，撞 tag 就继续 +1
+    # 版本号：上游补丁位 +1，撞 tag 就继续 +1；versionCode 按“补丁位差值”递增，
+    # 保证我们自己的连续发布（1.8.3 / 1.8.4 / 1.8.5 …）versionCode 也单调递增
+    up_patch = int(up_name.split(".")[2])
     new_name = bump_patch(up_name)
     while tag_exists("v" + new_name):
         new_name = bump_patch(new_name)
-    new_code = up_code + 1
+    new_code = up_code + max(1, int(new_name.split(".")[2]) - up_patch)
     print("upstream %s (%s/%d) -> fork %s (%d)" % (up, up_name, up_code, new_name, new_code))
 
     # 1. module.prop
