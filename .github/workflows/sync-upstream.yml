@@ -1,0 +1,151 @@
+name: sync-upstream
+
+# 每天 04:00 (Asia/Shanghai) 检查上游 dfkcj/eta-purge 是否有新提交；
+# 有就 merge 进来、重新打 fork 补丁（libxposed API 101/102 + 版本号 + 自更新仓库）、
+# 构建 APK 并发 Release。也可以在 Actions 页手动 Run workflow。
+
+on:
+  schedule:
+    - cron: "0 20 * * *"   # UTC 20:00 = 北京时间 04:00
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "即使上游没变化也重新构建一次"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream https://github.com/dfkcj/eta-purge.git
+          git fetch --no-tags upstream main
+          echo "UPSTREAM_SHA=$(git rev-parse upstream/main)" >> "$GITHUB_ENV"
+          echo "FORK_MAIN=$(git rev-parse origin/main)" >> "$GITHUB_ENV"
+
+      - name: Detect changes
+        id: detect
+        run: |
+          LAST="$(cat .fork-upstream 2>/dev/null | tr -d '\n')"
+          echo "last=$LAST upstream=$UPSTREAM_SHA force=${{ inputs.force }}"
+          if [ "$LAST" = "$UPSTREAM_SHA" ] && [ "${{ inputs.force }}" != "true" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge upstream + re-apply fork patch
+        if: steps.detect.outputs.changed == 'true'
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 冲突一律取上游版本，随后由 fork-adapt.py 重新打 fork 补丁
+          if ! git merge --no-edit -X theirs upstream/main; then
+            git merge --abort || true
+            git reset --hard upstream/main
+            git checkout "$FORK_MAIN" -- scripts/fork-adapt.py .github/workflows/sync-upstream.yml
+          fi
+          python3 scripts/fork-adapt.py
+          git add -A
+          if git diff --cached --quiet; then
+            echo "无需提交"
+          else
+            git commit -m "sync upstream ${UPSTREAM_SHA:0:7} + fork 适配"
+            git push origin HEAD:main
+          fi
+
+      - name: Read version
+        id: ver
+        if: steps.detect.outputs.changed == 'true'
+        run: |
+          NAME="$(sed -n 's/^version=//p' app/src/main/resources/META-INF/xposed/module.prop | head -1)"
+          CODE="$(sed -n 's/^versionCode=//p' app/src/main/resources/META-INF/xposed/module.prop | head -1)"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "version=$NAME ($CODE)"
+
+      - name: Setup Java
+        if: steps.detect.outputs.changed == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK tools
+        if: steps.detect.outputs.changed == 'true'
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          echo "PATH=$SDK/build-tools/35.0.0:$PATH" >> "$GITHUB_ENV"
+
+      - name: Keystore
+        if: steps.detect.outputs.changed == 'true'
+        env:
+          KS_B64: ${{ secrets.ETAPURGE_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p signing
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > signing/etapurge.keystore
+            echo "使用 secret 里的 keystore"
+          elif [ -f signing/etapurge.keystore ]; then
+            echo "使用仓库里的 signing/etapurge.keystore"
+          else
+            echo "没有 keystore，无法签名" >&2
+            exit 1
+          fi
+
+      - name: Build
+        if: steps.detect.outputs.changed == 'true'
+        env:
+          VERSION_NAME: ${{ steps.ver.outputs.name }}
+          VERSION_CODE: ${{ steps.ver.outputs.code }}
+          KS_PASS: ${{ secrets.ETAPURGE_STORE_PASSWORD || 'android' }}
+          KS_ALIAS: ${{ secrets.ETAPURGE_KEY_ALIAS || 'etapurge' }}
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          export ANDROID_JAR="$SDK/platforms/android-35/android.jar"
+          export FRAMEWORK_RES="$ANDROID_JAR"
+          export R8_JAR="$SDK/build-tools/35.0.0/lib/d8.jar"
+          export AAPT2_BIN="$SDK/build-tools/35.0.0/aapt2"
+          chmod +x scripts/build-local.sh scripts/fetch-libs.sh
+          ./scripts/fetch-libs.sh
+          ./scripts/build-local.sh
+          python3 scripts/check-apk.py "dist/etapurge-${VERSION_NAME}.apk"
+
+      - name: Publish release
+        if: steps.detect.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.ver.outputs.name }}
+        run: |
+          APK="dist/etapurge-${VERSION}.apk"
+          ( cd dist && sha256sum "etapurge-${VERSION}.apk" > "SHA256SUMS-${VERSION}.txt" )
+          cat > notes.md <<EOF
+          fork 自动同步上游 \`dfkcj/eta-purge@${UPSTREAM_SHA}\`。
+
+          - module.prop：\`minApiVersion=101\`、\`targetApiVersion=102\`（新版 LSPosed 只实现 libxposed API 101/102，
+            上游的 100 会被 \`refuse to enable unsupported module\` 拒绝启用）
+          - 版本号 ${VERSION}（上游补丁位 +1），自更新仓库指向本 fork
+          - 签名与上游一致，可直接覆盖安装
+          EOF
+          gh release create "v${VERSION}" "$APK" "dist/SHA256SUMS-${VERSION}.txt" \
+            --title "Eta Purge ${VERSION} (fork)" --notes-file notes.md
+
+      - name: No changes
+        if: steps.detect.outputs.changed != 'true'
+        run: echo "上游无变化（${UPSTREAM_SHA}），跳过。"
