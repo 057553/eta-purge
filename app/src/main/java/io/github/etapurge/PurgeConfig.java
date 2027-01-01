@@ -75,7 +75,7 @@ public final class PurgeConfig {
     public static final String PREFS_UPDATE = "eta_purge_update";
     public static final String PREFS_STATUS = "eta_purge_status";
 
-    public static final String MODULE_VERSION_NAME = "1.8.3";
+    public static final String MODULE_VERSION_NAME = "1.8.4";
     public static final int MODULE_VERSION_CODE = 38;
     public static final String DEFAULT_UPDATE_REPO = "057553/eta-purge";
     /** 更新仓库固定为此仓库，WebUI 只读，防止被改成其他仓库。 */
