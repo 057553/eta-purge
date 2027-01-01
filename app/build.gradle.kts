@@ -11,7 +11,7 @@ android {
         minSdk = 33
         targetSdk = 35
         versionCode = 38
-        versionName = "1.8.4"
+        versionName = "1.8.5"
     }
 
     val releaseStoreFile = System.getenv("ETAPURGE_KEYSTORE")

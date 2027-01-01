@@ -18,7 +18,7 @@ WORK="$ROOT/build-local"
 DIST="$ROOT/dist"
 
 VERSION_CODE="${VERSION_CODE:-38}"
-VERSION_NAME="${VERSION_NAME:-1.8.4}"
+VERSION_NAME="${VERSION_NAME:-1.8.5}"
 NOLAUNCHER="${NOLAUNCHER:-0}"
 
 if [ "$NOLAUNCHER" = "1" ]; then SUFFIX="-nolauncher"; else SUFFIX=""; fi
