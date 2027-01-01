@@ -160,7 +160,28 @@ def main():
         rd = rd.replace("# Eta Purge", "# Eta Purge\n\n" + FORK_NOTE, 1)
         write(README, rd)
 
-    # 7. 记录已同步的上游提交
+    # 7. 仓库指向：发布页 / 反馈链接 / 更新仓库全部指回本 fork
+    webui = "app/src/main/assets/webui/index.html"
+    if os.path.exists(os.path.join(ROOT, webui)):
+        s = read(webui).replace("github.com/dfkcj/eta-purge", "github.com/" + FORK_REPO)
+        write(webui, s)
+    rd = read(README)
+    rd = (rd.replace("github.com/dfkcj/eta-purge", "github.com/" + FORK_REPO)
+            .replace("https://github.com/dfkcj>", "https://github.com/057553>"))
+    rd = re.sub(r"完整更新内容见 \[[^\]]*\]\(https://github\.com/[^)]*\)",
+                "完整更新内容见 [Releases](https://github.com/%s/releases)" % FORK_REPO, rd)
+    write(README, rd)
+    cfg = read(PURGE_CONFIG)
+    if "KEY_UPDATE_REPO.equals(key)" not in cfg:
+        lock = ("        // 更新仓库锁定为本 fork：忽略配置里可能残留的上游仓库值\n"
+                "        if (KEY_UPDATE_REPO.equals(key)) return DEFAULT_UPDATE_REPO;\n")
+        anchor = "    public static String getString(SharedPreferences p, String key) {\n"
+        if anchor not in cfg:
+            sys.exit("PurgeConfig.getString 结构变了，无法加更新仓库锁")
+        cfg = cfg.replace(anchor, anchor + lock, 1)
+        write(PURGE_CONFIG, cfg)
+
+    # 8. 记录已同步的上游提交
     write(MARKER, up + "\n")
     print("适配完成:", new_name, new_code)
 

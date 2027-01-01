@@ -45,7 +45,7 @@
 - **不再卡顿**：自动检测、状态拉取、规则下载、检查更新全部改为后台任务执行。
 - **界面刷新**：状态页重排、目标切换、诊断路径折叠、统一按钮样式。
 
-完整更新内容见 [v1.8.1 Release](https://github.com/dfkcj/eta-purge/releases/tag/v1.8.1)。
+完整更新内容见 [Releases](https://github.com/057553/eta-purge/releases)。
 
 ## 功能
 
@@ -148,8 +148,8 @@ git push origin v1.7.0
 1.8.1 已适配 Eta Flat，后续按需更新。遇到问题欢迎联系：
 
 - 酷安：<https://www.coolapk.com/u/20048075>
-- GitHub：<https://github.com/dfkcj>
-- 提交 Issue：<https://github.com/dfkcj/eta-purge/issues>
+- GitHub：<https://github.com/057553>
+- 提交 Issue：<https://github.com/057553/eta-purge/issues>
 
 反馈时请附上：手机型号、Android 版本、Eta 版本、模块版本，以及状态页「导出诊断」的内容。
 

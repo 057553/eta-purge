@@ -1,12 +1,12 @@
 name: sync-upstream
 
-# 每天 04:00 (Asia/Shanghai) 检查上游 dfkcj/eta-purge 是否有新提交；
+# 每 2 小时检查上游 dfkcj/eta-purge 是否有新提交（没变化直接跳过，几十秒结束）；
 # 有就 merge 进来、重新打 fork 补丁（libxposed API 101/102 + 版本号 + 自更新仓库）、
 # 构建 APK 并发 Release。也可以在 Actions 页手动 Run workflow。
 
 on:
   schedule:
-    - cron: "0 20 * * *"   # UTC 20:00 = 北京时间 04:00
+    - cron: "0 */2 * * *"   # 每 2 小时（UTC 偶数整点）
   workflow_dispatch:
     inputs:
       force:
